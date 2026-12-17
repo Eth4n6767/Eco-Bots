@@ -1,2 +1,2 @@
-#include "affichage.c"
-#include "simualtion.c"
+#include "Simulation/simualtion.h"
+#include "Affichage/affichage.h"

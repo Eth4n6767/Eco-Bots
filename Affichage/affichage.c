@@ -1,4 +1,5 @@
 #include "affichage.h"
+#include "simulation.c"
 
 void afficherSimulation(Simulation sim) {
     afficherScores(sim);
