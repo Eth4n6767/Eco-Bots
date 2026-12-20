@@ -1,77 +1,77 @@
+#include <stdio.h>
+#include <windows.h>
+
 #include "affichage.h"
-#include "simulation.c"
 
-void afficherSimulation(Simulation sim) {
-    afficherScores(sim);
-    afficherGrille(sim);
-    afficherLegende();
-}
-
-void afficherScores(Simulation sim) {
-    couleur(15, 0); // Blanc sur fond noir
-    printf("============================================================\n");
-    printf("   ECOBOTS - SURVEILLANCE ET NETTOYAGE DE LA RESERVE        \n");
-    printf("============================================================\n");
-    printf("  Dechets collectes (Score) : %d\n", sim.dechets_collectes);
-    printf("  Chargement du robot       : %d / %d\n", sim.robot.chargement, sim.robot.capacite_max);
-    printf("============================================================\n\n");
-}
-
-void afficherGrille(Simulation sim) {
+static void afficherGrilleInterne(t_robot robot, const t_drone *drone,
+                                  TypeCase reserve[LIGNES][COLONNES]) {
     int i, j;
 
     for (i = 0; i < LIGNES; i++) {
-        printf("  "); // Marge à gauche pour centrer un peu
         for (j = 0; j < COLONNES; j++) {
-           
-            // 1. Priorité d'affichage : Le Drone (il vole au-dessus de tout)
-            if (sim.drone.x == j && sim.drone.y == i) {
-                couleur(11, 0); // Cyan clair
-                printf("D ");
-            }
-            // 2. Ensuite le Robot
-            else if (sim.robot.x == j && sim.robot.y == i) {
-                couleur(14, 0); // Jaune
-                printf("R ");
-            }
-            // 3. Sinon, on regarde le contenu de la case
-            else {
-                if (sim.grille[i][j].terrain == OBSTACLE) {
-                    couleur(8, 0);  // Gris foncé
-                    printf("# ");
-                }
-                else if (sim.grille[i][j].terrain == CENTRE_COLLECTE) {
-                    couleur(10, 0); // Vert clair
-                    printf("C ");
-                }
-                else if (sim.grille[i][j].dechet == DETECTE) {
-                    couleur(12, 0); // Rouge clair (visible car détecté par le drone)
-                    printf("! ");
-                }
-                else if (sim.grille[i][j].dechet == CACHE) {
-                    // Un déchet caché ressemble à une case libre tant que le drone ne l'a pas vu !
-                    
-                    couleur(7, 0);
-                    printf(". ");
-                }
-                else {
-                    // Case libre vide
-                    couleur(7, 0);  // Gris clair / Blanc
-                    printf(". ");
+            char symbole;
+
+            if (drone != NULL && i == drone->dx && j == drone->dy) {
+                symbole = 'D';
+            } else if (i == robot.rx && j == robot.ry) {
+                symbole = 'R';
+            } else {
+                switch (reserve[i][j]) {
+                    case CASE_DECHET:
+                        symbole = 'D';
+                        break;
+                    case CASE_OBSTACLE:
+                        symbole = '#';
+                        break;
+                    case CASE_CENTRE:
+                        symbole = 'C';
+                        break;
+                    case CASE_LIBRE:
+                    default:
+                        symbole = '.';
+                        break;
                 }
             }
+            printf("%c ", symbole);
         }
-        printf("\n"); // Retour à la ligne à la fin de chaque rangée de la grille
+        printf("\n");
     }
-    couleur(15, 0); // On remet la couleur par défaut
-    printf("\n");
 }
 
-void afficherLegende() {
-    printf("----------------------- LEGENDE & COMMANDES -----------------------\n");
-    printf("  [D] Drone       [R] Robot       [C] Centre de collecte\n");
-    printf("  [#] Obstacle    [!] Dechet detecte    [.] Zone libre\n");
-    printf("-------------------------------------------------------------------\n");
-    printf("  Drone : Z/Q/S/D   |   Robot : I/J/K/L   |   Quitter : ECHAP\n");
-    printf("-------------------------------------------------------------------\n");
+void afficherGrille(t_robot robot, TypeCase reserve[LIGNES][COLONNES]) {
+    afficherGrilleInterne(robot, NULL, reserve);
+}
+
+void afficherGrilleAvecDrone(t_robot robot, t_drone drone,
+                             TypeCase reserve[LIGNES][COLONNES]) {
+    afficherGrilleInterne(robot, &drone, reserve);
+}
+
+void afficherInterface(t_robot robot, const char *message, TypeCase reserve[LIGNES][COLONNES]) {
+    afficherInterfaceAvecDrone(robot, (t_drone){-1, -1, 0}, message, reserve);
+}
+
+void afficherInterfaceAvecDrone(t_robot robot, t_drone drone,
+                                const char *message,
+                                TypeCase reserve[LIGNES][COLONNES]) {
+    CONSOLE_CURSOR_INFO curseur;
+    COORD origine = {0, 0};
+
+    curseur.dwSize = 1;
+    curseur.bVisible = FALSE;
+    SetConsoleCursorInfo(GetStdHandle(STD_OUTPUT_HANDLE), &curseur);
+    SetConsoleCursorPosition(GetStdHandle(STD_OUTPUT_HANDLE), origine);
+
+    printf("=== RESERVE DU ROBOT                         \n");
+    printf("Mode : %-6s | Charge : %-6s | Position : (%2d, %2d)       \n",
+           robot.mode == MODE_AUTO ? "AUTO" : "MANUEL",
+           robot.robot_charge ? "DECHET" : "VIDE",
+           robot.rx, robot.ry);
+
+    afficherGrilleAvecDrone(robot, drone, reserve);
+
+    printf("\nR : Robot  D : Drone ou dechet  # : Obstacle  C : Centre  . : Libre\n");
+    printf("[M] Mode  [Fleches] Robot  [ZQSD] Drone  [Echap] Quitter\n");
+    printf("Etat : %-64.64s\n", message);
+    fflush(stdout);
 }

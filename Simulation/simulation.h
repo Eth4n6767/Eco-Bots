@@ -1,0 +1,67 @@
+#ifndef SIMULATION_H_INCLUDED
+#define SIMULATION_H_INCLUDED
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
+
+#define LIGNES 10
+#define COLONNES 10
+
+typedef enum {
+    CASE_LIBRE,
+    CASE_DECHET,
+    CASE_OBSTACLE,
+    CASE_CENTRE
+} TypeCase;
+
+typedef enum {
+    R_HAUT = 72,
+    R_BAS = 80,
+    R_GAUCHE = 75,
+    R_DROITE = 77
+} Direction_Robot;
+
+typedef enum {
+    MODE_MANUEL,
+    MODE_AUTO
+} ModeRobot;
+
+typedef struct Robot{
+    int rx, ry;
+    int mode;
+    int robot_charge;
+} t_robot;
+
+
+
+typedef struct {
+    int x;
+    int y;
+} Point;
+
+typedef struct Drone{
+    int dx, dy;
+    int drone_charge;
+} t_drone;
+
+typedef enum {
+    D_HAUT = 'z',
+    D_BAS = 's',
+    D_GAUCHE = 'q',
+    D_DROITE = 'd'
+} Direction_Drone;
+
+
+
+void initialiserReserve(TypeCase reserve[LIGNES][COLONNES]);
+void initialiserGrille(TypeCase reserve[LIGNES][COLONNES]);
+int genererDechets(TypeCase reserve[LIGNES][COLONNES], int nbDechets);
+void verifierCollecteOuDepot(t_robot *robot, TypeCase reserve[LIGNES][COLONNES]);
+int deplacerRobotManuel(t_robot *robot, int touche, TypeCase reserve[LIGNES][COLONNES]);
+int deplacerDroneManuel(t_drone *drone, int touche, TypeCase reserve[LIGNES][COLONNES]);
+int gererClavier(t_robot *robot, t_drone *drone, TypeCase reserve[LIGNES][COLONNES]);
+int trouverCiblePlusProche(int sx, int sy, TypeCase type_cible, int *cx, int *cy, TypeCase reserve[LIGNES][COLONNES]);
+int deplacerRobotAuto(t_robot *robot, TypeCase reserve[LIGNES][COLONNES]);
+
+#endif
