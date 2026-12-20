@@ -12,8 +12,10 @@ void initialiserGrille(TypeCase reserve[LIGNES][COLONNES]) {
     }
 }
 
-int genererDechets(TypeCase reserve[LIGNES][COLONNES], int nbDechets) {
-    Point positions[LIGNES * COLONNES];
+/* Remplit positions avec toutes les cases libres, dans un ordre aleatoire
+   (x = ligne, y = colonne). Renvoie le nombre de cases libres. */
+static int melangerCasesLibres(TypeCase reserve[LIGNES][COLONNES],
+                               Point positions[LIGNES * COLONNES]) {
     Point temp;
     int i, j, k = 0;
 
@@ -27,15 +29,23 @@ int genererDechets(TypeCase reserve[LIGNES][COLONNES], int nbDechets) {
         }
     }
 
-    if (nbDechets < 0 || nbDechets > k) {
-        return 0;
-    }
-
     for (i = k - 1; i > 0; i--) {
         j = rand() % (i + 1);
         temp = positions[i];
         positions[i] = positions[j];
         positions[j] = temp;
+    }
+
+    return k;
+}
+
+int genererDechets(TypeCase reserve[LIGNES][COLONNES], int nbDechets) {
+    Point positions[LIGNES * COLONNES];
+    int i;
+    int nb_libres = melangerCasesLibres(reserve, positions);
+
+    if (nbDechets < 0 || nbDechets > nb_libres) {
+        return 0;
     }
 
     for (i = 0; i < nbDechets; i++) {
@@ -45,20 +55,90 @@ int genererDechets(TypeCase reserve[LIGNES][COLONNES], int nbDechets) {
     return 1;
 }
 
-void initialiserReserve(TypeCase reserve[LIGNES][COLONNES]) {
+/* Renvoie 1 si toutes les cases sans obstacle communiquent entre elles.
+   Parcourt la grille de proche en proche a partir d'une case sans obstacle. */
+int grilleEstConnexe(TypeCase reserve[LIGNES][COLONNES]) {
+    static const Point directions[4] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+    Point file[LIGNES * COLONNES];
+    int visitee[LIGNES][COLONNES] = {{0}};
+    int i, j, debut = 0, fin = 0, nb_sans_obstacle = 0;
+
+    for (i = 0; i < LIGNES; i++) {
+        for (j = 0; j < COLONNES; j++) {
+            if (reserve[i][j] != CASE_OBSTACLE) {
+                if (nb_sans_obstacle == 0) {
+                    file[fin].x = i;
+                    file[fin].y = j;
+                    fin++;
+                    visitee[i][j] = 1;
+                }
+                nb_sans_obstacle++;
+            }
+        }
+    }
+
+    while (debut < fin) {
+        Point position = file[debut++];
+
+        for (i = 0; i < 4; i++) {
+            int ligne = position.x + directions[i].x;
+            int colonne = position.y + directions[i].y;
+
+            if (ligne >= 0 && ligne < LIGNES &&
+                colonne >= 0 && colonne < COLONNES &&
+                !visitee[ligne][colonne] &&
+                reserve[ligne][colonne] != CASE_OBSTACLE) {
+                visitee[ligne][colonne] = 1;
+                file[fin].x = ligne;
+                file[fin].y = colonne;
+                fin++;
+            }
+        }
+    }
+
+    return fin == nb_sans_obstacle;
+}
+
+/* Place des obstacles au hasard, jamais sur un robot ni sur le drone, et sans
+   jamais isoler une partie de la grille. Renvoie le nombre d'obstacles places. */
+int placerObstacles(TypeCase reserve[LIGNES][COLONNES], int nb_obstacles,
+                    t_robot robots[], int nb_robots, const t_drone *drone) {
+    Point positions[LIGNES * COLONNES];
+    int i, nb_places = 0;
+    int nb_libres = melangerCasesLibres(reserve, positions);
+
+    for (i = 0; i < nb_libres && nb_places < nb_obstacles; i++) {
+        int ligne = positions[i].x;
+        int colonne = positions[i].y;
+
+        if (trouverRobotSurCase(robots, nb_robots, ligne, colonne) != -1 ||
+            (drone->y == ligne && drone->x == colonne)) {
+            continue;
+        }
+
+        reserve[ligne][colonne] = CASE_OBSTACLE;
+        if (grilleEstConnexe(reserve)) {
+            nb_places++;
+        } else {
+            reserve[ligne][colonne] = CASE_LIBRE;
+        }
+    }
+
+    return nb_places;
+}
+
+void initialiserReserve(TypeCase reserve[LIGNES][COLONNES], int nb_obstacles,
+                        t_robot robots[], int nb_robots, const t_drone *drone) {
     srand((unsigned int)time(NULL));
     initialiserGrille(reserve);
 
     reserve[0][0] = CASE_CENTRE;
-    reserve[1][2] = CASE_OBSTACLE;
-    reserve[2][2] = CASE_OBSTACLE;
-    reserve[3][5] = CASE_OBSTACLE;
-    reserve[4][5] = CASE_OBSTACLE;
-    reserve[5][5] = CASE_OBSTACLE;
-    reserve[7][3] = CASE_OBSTACLE;
-    reserve[7][4] = CASE_OBSTACLE;
 
-    if (!genererDechets(reserve, 3)) {
+    if (placerObstacles(reserve, nb_obstacles, robots, nb_robots, drone) != nb_obstacles) {
+        printf("Erreur : nombre d'obstacles invalide.\n");
+    }
+
+    if (!genererDechets(reserve, 10)) {
         printf("Erreur : nombre de dechets invalide.\n");
     }
 }
@@ -74,8 +154,34 @@ void verifierCollecteOuDepot(t_robot *robot,
     }
 }
 
-int deplacerRobotManuel(t_robot *robot, int touche,
+/* Renvoie l'indice du premier robot present sur la case, ou -1 s'il n'y en a pas. */
+int trouverRobotSurCase(t_robot robots[], int nb_robots,
+                        int ligne, int colonne) {
+    int indice;
+
+    for (indice = 0; indice < nb_robots; indice++) {
+        if (robots[indice].rx == ligne && robots[indice].ry == colonne) {
+            return indice;
+        }
+    }
+
+    return -1;
+}
+
+/* Renvoie 1 si un robot peut entrer sur la case : dans la grille,
+   sans obstacle et sans autre robot. Le centre accepte plusieurs robots. */
+int caseAccessibleRobot(t_robot robots[], int nb_robots, int ligne, int colonne,
                         TypeCase reserve[LIGNES][COLONNES]) {
+    return ligne >= 0 && ligne < LIGNES &&
+           colonne >= 0 && colonne < COLONNES &&
+           reserve[ligne][colonne] != CASE_OBSTACLE &&
+           (reserve[ligne][colonne] == CASE_CENTRE ||
+            trouverRobotSurCase(robots, nb_robots, ligne, colonne) == -1);
+}
+
+int deplacerRobotManuel(t_robot robots[], int nb_robots, int indice_robot,
+                        int touche, TypeCase reserve[LIGNES][COLONNES]) {
+    t_robot *robot = &robots[indice_robot];
     int nx = robot->rx;
     int ny = robot->ry;
 
@@ -96,8 +202,7 @@ int deplacerRobotManuel(t_robot *robot, int touche,
             return 0;
     }
 
-    if (nx < 0 || nx >= LIGNES || ny < 0 || ny >= COLONNES ||
-        reserve[nx][ny] == CASE_OBSTACLE) {
+    if (!caseAccessibleRobot(robots, nb_robots, nx, ny, reserve)) {
         return 0;
     }
 
@@ -169,8 +274,11 @@ int deplacerDroneManuel(t_drone *drone, int touche,
 }
 
 
-int gererClavier(t_robot *robot, t_drone *drone,
-                 TypeCase reserve[LIGNES][COLONNES]) {
+/* Renvoie 0 : rien, 1 : quitter, 2 : deplacement ou changement de mode,
+   3 : changement du robot selectionne. */
+int gererClavier(t_robot robots[], int nb_robots, int *robot_selectionne,
+                 t_drone *drone, TypeCase reserve[LIGNES][COLONNES]) {
+    t_robot *robot = &robots[*robot_selectionne];
     int touche;
 
     if (!_kbhit()) {
@@ -187,12 +295,18 @@ int gererClavier(t_robot *robot, t_drone *drone,
         return 2;
     }
 
+    if (touche == 'r' || touche == 'R') {
+        *robot_selectionne = (*robot_selectionne + 1) % nb_robots;
+        return 3;
+    }
+
     if (touche == 0 || touche == 224) {
         touche = _getch();
         if (robot->mode != MODE_MANUEL) {
             return 0;
         }
-        return deplacerRobotManuel(robot, touche, reserve) ? 2 : 0;
+        return deplacerRobotManuel(robots, nb_robots, *robot_selectionne,
+                                   touche, reserve) ? 2 : 0;
     }
 
     return deplacerDroneManuel(drone, touche, reserve) ? 2 : 0;
@@ -229,8 +343,9 @@ int trouverCiblePlusProche(int sx, int sy, TypeCase type_cible,
     return trouve;
 }
 
-int deplacerRobotAuto(t_robot *robot,
+int deplacerRobotAuto(t_robot robots[], int nb_robots, int indice_robot,
                       TypeCase reserve[LIGNES][COLONNES]) {
+    t_robot *robot = &robots[indice_robot];
     int cx = -1;
     int cy = -1;
     int nx = robot->rx;
@@ -254,8 +369,7 @@ int deplacerRobotAuto(t_robot *robot,
         return 0;
     }
 
-    if (nx < 0 || nx >= LIGNES || ny < 0 || ny >= COLONNES ||
-        reserve[nx][ny] == CASE_OBSTACLE) {
+    if (!caseAccessibleRobot(robots, nb_robots, nx, ny, reserve)) {
         nx = robot->rx;
         ny = robot->ry;
 
@@ -266,8 +380,7 @@ int deplacerRobotAuto(t_robot *robot,
         }
     }
 
-    if (nx < 0 || nx >= LIGNES || ny < 0 || ny >= COLONNES ||
-        reserve[nx][ny] == CASE_OBSTACLE) {
+    if (!caseAccessibleRobot(robots, nb_robots, nx, ny, reserve)) {
         return 0;
     }
 

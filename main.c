@@ -9,27 +9,41 @@
 int main(void) {
     TypeCase reserve[LIGNES][COLONNES];
     int quitter = 0;
-    t_robot robot = {5, 5, MODE_MANUEL, 0};
-    t_drone drone = {0, 9, 0};
+    t_robot robots[] = {
+        {0, LIGNES - 1, MODE_MANUEL, 0},
+        {COLONNES - 1, LIGNES - 1, MODE_MANUEL, 0},
+        {COLONNES - 1, 0, MODE_MANUEL, 0}};
+    int nb_robots = sizeof(robots) / sizeof(robots[0]);
+    int robot_selectionne = 0;
+    int i;
+
+    t_drone drone = {COLONNES / 2, LIGNES / 2, 0};
 
     system("cls");
-    initialiserReserve(reserve);
+    initialiserReserve(reserve, NB_OBSTACLES_DEFAUT, robots, nb_robots, &drone);
     revelerDechetsVoisins(&drone, reserve);
-    afficherInterfaceAvecDrone(robot, drone, "Pret", reserve);
+    afficherInterfaceAvecDrone(robots, nb_robots, robot_selectionne, drone, "Pret", reserve);
 
     while (!quitter) {
-        int evenement = gererClavier(&robot, &drone, reserve);
+        int evenement = gererClavier(robots, nb_robots, &robot_selectionne,
+                                     &drone, reserve);
 
         if (evenement == 1) {
             quitter = 1;
         } else if (evenement == 2) {
-            afficherInterfaceAvecDrone(robot, drone, "Deplacement manuel", reserve);
+            afficherInterfaceAvecDrone(robots, nb_robots, robot_selectionne, drone,
+                                       "Deplacement manuel", reserve);
+        } else if (evenement == 3) {
+            afficherInterfaceAvecDrone(robots, nb_robots, robot_selectionne, drone,
+                                       "Changement de robot", reserve);
         }
 
-        if (robot.mode == MODE_AUTO &&
-            deplacerRobotAuto(&robot, reserve)) {
-            afficherInterfaceAvecDrone(robot, drone,
-                                       "Deplacement automatique...", reserve);
+        for (i = 0; i < nb_robots; i++) {
+            if (robots[i].mode == MODE_AUTO &&
+                deplacerRobotAuto(robots, nb_robots, i, reserve)) {
+                afficherInterfaceAvecDrone(robots, nb_robots, robot_selectionne, drone,
+                                           "Deplacement automatique...", reserve);
+            }
         }
 
         Sleep(250);

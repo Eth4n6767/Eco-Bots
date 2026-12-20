@@ -5,8 +5,9 @@
 #include <stdlib.h>
 #include <time.h>
 
-#define LIGNES 10
-#define COLONNES 10
+#define LIGNES 20
+#define COLONNES 20
+#define NB_OBSTACLES_DEFAUT ((LIGNES * COLONNES) / (LIGNES + COLONNES))
 
 typedef enum {
     CASE_LIBRE,
@@ -55,15 +56,21 @@ typedef enum {
 
 
 
-void initialiserReserve(TypeCase reserve[LIGNES][COLONNES]);
+void initialiserReserve(TypeCase reserve[LIGNES][COLONNES], int nb_obstacles,
+                        t_robot robots[], int nb_robots, const t_drone *drone);
+int grilleEstConnexe(TypeCase reserve[LIGNES][COLONNES]);
+int placerObstacles(TypeCase reserve[LIGNES][COLONNES], int nb_obstacles,
+                    t_robot robots[], int nb_robots, const t_drone *drone);
 void initialiserGrille(TypeCase reserve[LIGNES][COLONNES]);
 int genererDechets(TypeCase reserve[LIGNES][COLONNES], int nbDechets);
 void verifierCollecteOuDepot(t_robot *robot, TypeCase reserve[LIGNES][COLONNES]);
-int deplacerRobotManuel(t_robot *robot, int touche, TypeCase reserve[LIGNES][COLONNES]);
+int trouverRobotSurCase(t_robot robots[], int nb_robots, int ligne, int colonne);
+int caseAccessibleRobot(t_robot robots[], int nb_robots, int ligne, int colonne, TypeCase reserve[LIGNES][COLONNES]);
+int deplacerRobotManuel(t_robot robots[], int nb_robots, int indice_robot, int touche, TypeCase reserve[LIGNES][COLONNES]);
 void revelerDechetsVoisins(const t_drone *drone, TypeCase reserve[LIGNES][COLONNES]);
 int deplacerDroneManuel(t_drone *drone, int touche, TypeCase reserve[LIGNES][COLONNES]);
-int gererClavier(t_robot *robot, t_drone *drone, TypeCase reserve[LIGNES][COLONNES]);
+int gererClavier(t_robot robots[], int nb_robots, int *robot_selectionne, t_drone *drone, TypeCase reserve[LIGNES][COLONNES]);
 int trouverCiblePlusProche(int sx, int sy, TypeCase type_cible, int *cx, int *cy, TypeCase reserve[LIGNES][COLONNES]);
-int deplacerRobotAuto(t_robot *robot, TypeCase reserve[LIGNES][COLONNES]);
+int deplacerRobotAuto(t_robot robots[], int nb_robots, int indice_robot, TypeCase reserve[LIGNES][COLONNES]);
 
 #endif
