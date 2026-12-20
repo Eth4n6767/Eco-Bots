@@ -39,7 +39,7 @@ int genererDechets(TypeCase reserve[LIGNES][COLONNES], int nbDechets) {
     }
 
     for (i = 0; i < nbDechets; i++) {
-        reserve[positions[i].x][positions[i].y] = CASE_DECHET;
+        reserve[positions[i].x][positions[i].y] = CASE_DECHET_CACHE;
     }
 
     return 1;
@@ -65,7 +65,7 @@ void initialiserReserve(TypeCase reserve[LIGNES][COLONNES]) {
 
 void verifierCollecteOuDepot(t_robot *robot,
                              TypeCase reserve[LIGNES][COLONNES]) {
-    if (!robot->robot_charge && reserve[robot->rx][robot->ry] == CASE_DECHET) {
+    if (!robot->robot_charge && reserve[robot->rx][robot->ry] == CASE_DECHET_VISIBLE) {
         reserve[robot->rx][robot->ry] = CASE_LIBRE;
         robot->robot_charge = 1;
     } else if (robot->robot_charge &&
@@ -107,38 +107,67 @@ int deplacerRobotManuel(t_robot *robot, int touche,
     return 1;
 }
 
+/* Rend visibles les dechets caches dans les huit cases autour du drone.
+   La case du drone lui-meme n'est pas verifiee. */
+void revelerDechetsVoisins(const t_drone *drone,
+                           TypeCase reserve[LIGNES][COLONNES]) {
+    int decalage_ligne, decalage_colonne;
+
+    for (decalage_ligne = -1; decalage_ligne <= 1; decalage_ligne++) {
+        for (decalage_colonne = -1; decalage_colonne <= 1; decalage_colonne++) {
+            int ligne = drone->y + decalage_ligne;
+            int colonne = drone->x + decalage_colonne;
+
+            if (decalage_ligne == 0 && decalage_colonne == 0) {
+                continue;
+            }
+
+            if (ligne >= 0 && ligne < LIGNES &&
+                colonne >= 0 && colonne < COLONNES &&
+                reserve[ligne][colonne] == CASE_DECHET_CACHE) {
+                reserve[ligne][colonne] = CASE_DECHET_VISIBLE;
+            }
+        }
+    }
+}
+
 int deplacerDroneManuel(t_drone *drone, int touche,
                         TypeCase reserve[LIGNES][COLONNES]) {
-    int nx = drone->dx;
-    int ny = drone->dy;
+    int nx = drone->x;
+    int ny = drone->y;
 
     touche = tolower(touche);
     switch (touche) {
         case D_HAUT:
-            nx--;
-            break;
-        case D_BAS:
-            nx++;
-            break;
-        case D_GAUCHE:
             ny--;
             break;
-        case D_DROITE:
+        case D_BAS:
             ny++;
+            break;
+        case D_GAUCHE:
+            nx--;
+            break;
+        case D_DROITE:
+            nx++;
             break;
         default:
             return 0;
     }
 
-    if (nx < 0 || nx >= LIGNES || ny < 0 || ny >= COLONNES ||
-        reserve[nx][ny] == CASE_OBSTACLE) {
+    if (nx < 0 
+        || nx >= LIGNES 
+        || ny < 0 
+        || ny >= COLONNES 
+        || reserve[ny][nx] == CASE_OBSTACLE) {
         return 0;
     }
 
-    drone->dx = nx;
-    drone->dy = ny;
+    drone->x = nx;
+    drone->y = ny;
+    revelerDechetsVoisins(drone, reserve);
     return 1;
 }
+
 
 int gererClavier(t_robot *robot, t_drone *drone,
                  TypeCase reserve[LIGNES][COLONNES]) {
@@ -208,7 +237,7 @@ int deplacerRobotAuto(t_robot *robot,
     int ny = robot->ry;
     int dx;
     int dy;
-    TypeCase cible = robot->robot_charge ? CASE_CENTRE : CASE_DECHET;
+    TypeCase cible = robot->robot_charge ? CASE_CENTRE : CASE_DECHET_VISIBLE;
 
     if (!trouverCiblePlusProche(robot->rx, robot->ry, cible,
                                 &cx, &cy, reserve)) {

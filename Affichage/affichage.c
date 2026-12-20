@@ -11,13 +11,16 @@ static void afficherGrilleInterne(t_robot robot, const t_drone *drone,
         for (j = 0; j < COLONNES; j++) {
             char symbole;
 
-            if (drone != NULL && i == drone->dx && j == drone->dy) {
-                symbole = 'D';
+            if (drone != NULL && i == drone->y && j == drone->x) {
+                symbole = 'O';
             } else if (i == robot.rx && j == robot.ry) {
                 symbole = 'R';
             } else {
                 switch (reserve[i][j]) {
-                    case CASE_DECHET:
+                    case CASE_DECHET_CACHE:
+                        symbole = '?';
+                        break;
+                    case CASE_DECHET_VISIBLE:
                         symbole = 'D';
                         break;
                     case CASE_OBSTACLE:

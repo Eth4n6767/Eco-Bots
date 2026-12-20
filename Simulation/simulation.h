@@ -10,7 +10,8 @@
 
 typedef enum {
     CASE_LIBRE,
-    CASE_DECHET,
+    CASE_DECHET_VISIBLE,
+    CASE_DECHET_CACHE,
     CASE_OBSTACLE,
     CASE_CENTRE
 } TypeCase;
@@ -41,7 +42,7 @@ typedef struct {
 } Point;
 
 typedef struct Drone{
-    int dx, dy;
+    int x, y;
     int drone_charge;
 } t_drone;
 
@@ -59,6 +60,7 @@ void initialiserGrille(TypeCase reserve[LIGNES][COLONNES]);
 int genererDechets(TypeCase reserve[LIGNES][COLONNES], int nbDechets);
 void verifierCollecteOuDepot(t_robot *robot, TypeCase reserve[LIGNES][COLONNES]);
 int deplacerRobotManuel(t_robot *robot, int touche, TypeCase reserve[LIGNES][COLONNES]);
+void revelerDechetsVoisins(const t_drone *drone, TypeCase reserve[LIGNES][COLONNES]);
 int deplacerDroneManuel(t_drone *drone, int touche, TypeCase reserve[LIGNES][COLONNES]);
 int gererClavier(t_robot *robot, t_drone *drone, TypeCase reserve[LIGNES][COLONNES]);
 int trouverCiblePlusProche(int sx, int sy, TypeCase type_cible, int *cx, int *cy, TypeCase reserve[LIGNES][COLONNES]);

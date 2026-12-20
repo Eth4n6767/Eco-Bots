@@ -14,6 +14,7 @@ int main(void) {
 
     system("cls");
     initialiserReserve(reserve);
+    revelerDechetsVoisins(&drone, reserve);
     afficherInterfaceAvecDrone(robot, drone, "Pret", reserve);
 
     while (!quitter) {
